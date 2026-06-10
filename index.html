@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<title>圈叉遊戲 FINAL</title>
+
+<style>
+  body {
+    font-family: Arial;
+    text-align: center;
+    background: #f4f4f4;
+  }
+
+  h1 { margin-top: 20px; }
+
+  #menu { margin-top: 40px; }
+
+  button {
+    padding: 10px 16px;
+    margin: 5px;
+    cursor: pointer;
+  }
+
+  /* 🟢 綠框選取 */
+  .selected {
+    outline: 3px solid #00c853;
+    background: #eaffea;
+  }
+
+  #game { display:none; }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 100px);
+    gap: 5px;
+    justify-content: center;
+    margin: 20px auto;
+  }
+
+  .cell {
+    width: 100px;
+    height: 100px;
+    font-size: 36px;
+    background: white;
+    border: 2px solid #333;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  /* 🎬 結算 */
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+  }
+
+  /* 🎆 勝利閃爍 */
+  .winFlash {
+    animation: flash 0.25s infinite;
+  }
+
+  @keyframes flash {
+    0% { background: white; }
+    50% { background: #ffe66d; }
+    100% { background: white; }
+  }
+
+  /* 🎆 煙火 */
+  .firework {
+    position: fixed;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    animation: boom 1s ease-out forwards;
+    pointer-events: none;
+  }
+
+  @keyframes boom {
+    0% { transform: scale(1); opacity: 1; }
+    100% { transform: translateY(-160px) scale(0); opacity: 0; }
+  }
+
+  .devPanel {
+    display:none;
+    margin-top:10px;
+    background:#222;
+    color:white;
+    padding:10px;
+    border-radius:10px;
+  }
+</style>
+</head>
+
+<body>
+
+<h1 id="title">圈叉遊戲 FINAL</h1>
+
+<!-- 🎮 主選單 -->
+<div id="menu">
+  <h3>選擇模式</h3>
+
+  <button id="m1" onclick="setMode('human')">👥 雙人</button>
+  <button id="m2" onclick="setMode('ai')">🤖 電腦</button>
+
+  <h3>選擇 X / O</h3>
+
+  <button id="xBtn" onclick="setPlayer('X')">❌ X</button>
+  <button id="oBtn" onclick="setPlayer('O')">⭕ O</button>
+
+  <br>
+  <button onclick="start()">開始遊戲</button>
+
+  <div id="dev" class="devPanel">
+    🧪 DEV MODE 已啟用<br>
+    H = X 勝利<br>
+    G = O 勝利<br>
+    C = 重置
+  </div>
+</div>
+
+<!-- 🎯 遊戲 -->
+<div id="game">
+  <button onclick="back()">回主選單</button>
+  <button onclick="reset()">重開</button>
+
+  <div class="board" id="board"></div>
+</div>
+
+<!-- 🎬 結算 -->
+<div id="overlay">
+  <div class="modal">
+    <h2 id="text"></h2>
+    <button onclick="reset()">再玩</button>
+    <button onclick="back()">回主選單</button>
+  </div>
+</div>
+
+<script>
+
+let board = Array(9).fill("");
+let mode = null;
+let player = "X";
+let now = "X";
+let over = false;
+
+const boardEl = document.getElementById("board");
+const overlay = document.getElementById("overlay");
+const text = document.getElementById("text");
+const menu = document.getElementById("menu");
+const game = document.getElementById("game");
+
+/* 🟢 選擇模式 */
+function setMode(m){
+  mode = m;
+
+  document.getElementById("m1").classList.remove("selected");
+  document.getElementById("m2").classList.remove("selected");
+
+  document.getElementById(m==="human"?"m1":"m2")
+    .classList.add("selected");
+}
+
+/* 🟢 選 X / O */
+function setPlayer(p){
+  player = p;
+
+  document.getElementById("xBtn").classList.remove("selected");
+  document.getElementById("oBtn").classList.remove("selected");
+
+  document.getElementById(p==="X"?"xBtn":"oBtn")
+    .classList.add("selected");
+}
+
+/* ▶ 開始 */
+function start(){
+  if(!mode) return alert("請選模式");
+
+  menu.style.display="none";
+  game.style.display="block";
+
+  reset();
+
+  if(mode==="ai" && player==="O"){
+    setTimeout(ai,300);
+  }
+}
+
+/* 🔁 建棋盤 */
+function init(){
+  boardEl.innerHTML="";
+  board.forEach((v,i)=>{
+    let d=document.createElement("div");
+    d.className="cell";
+    d.innerText=v;
+    d.onclick=()=>move(i);
+    boardEl.appendChild(d);
+  });
+}
+
+/* 🎮 下棋 */
+function move(i){
+  if(over||board[i])return;
+
+  board[i]=now;
+  update();
+
+  if(win(now)) return end(now);
+  if(board.every(v=>v)) return end("draw");
+
+  now = now==="X"?"O":"X";
+
+  if(mode==="ai" && now==="O") setTimeout(ai,300);
+}
+
+/* 🤖 AI（簡單） */
+function ai(){
+  let i = board.findIndex(v=>v==="");
+  board[i]="O";
+  update();
+
+  if(win("O")) return end("O");
+  if(board.every(v=>v)) return end("draw");
+
+  now="X";
+}
+
+/* 🎯 勝利判斷 */
+function win(p){
+  const w=[
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+  return w.some(l=>l.every(i=>board[i]==p));
+}
+
+/* 🔄 更新畫面 */
+function update(){
+  document.querySelectorAll(".cell").forEach((c,i)=>{
+    c.innerText=board[i];
+  });
+}
+
+/* 🎬 結算 + 🎆動畫 */
+function end(r){
+  over=true;
+  overlay.style.display="flex";
+
+  if(r==="draw"){
+    text.innerText="🤝 平手";
+  } else {
+    text.innerText="🏆 "+r+" 勝利！";
+    winFX();
+  }
+}
+
+/* 🎆 勝利動畫 */
+function winFX(){
+  document.body.classList.add("winFlash");
+
+  for(let i=0;i<25;i++){
+    setTimeout(()=>{
+      let f=document.createElement("div");
+      f.className="firework";
+      f.style.left=Math.random()*innerWidth+"px";
+      f.style.top=Math.random()*innerHeight+"px";
+      f.style.background=randomColor();
+      document.body.appendChild(f);
+      setTimeout(()=>f.remove(),1000);
+    },i*60);
+  }
+}
+
+function randomColor(){
+  return ["red","blue","yellow","green","purple"][Math.floor(Math.random()*5)];
+}
+
+/* 🧪 外掛（全部完成） */
+document.addEventListener("keydown",e=>{
+  let k=e.key.toLowerCase();
+
+  // G = O 勝利
+  if(k==="g"){
+    board=board.map(()=> "O");
+    update();
+    end("O");
+  }
+
+  // H = ❌ X 勝利（你指定的）
+  if(k==="h"){
+    board=board.map(()=> "X");
+    update();
+    end("X");
+  }
+
+  // C = 重置
+  if(k==="c"){
+    reset();
+  }
+});
+
+/* 🔁 重置 */
+function reset(){
+  board=Array(9).fill("");
+  over=false;
+  overlay.style.display="none";
+  now="X";
+  document.body.classList.remove("winFlash");
+  init();
+}
+
+/* 🧯 回主選單（已修好） */
+function back(){
+  menu.style.display="block";
+  game.style.display="none";
+  overlay.style.display="none";
+
+  board=Array(9).fill("");
+  over=false;
+  now="X";
+
+  document.body.classList.remove("winFlash");
+}
+
+init();
+
+</script>
+
+</body>
+</html>
